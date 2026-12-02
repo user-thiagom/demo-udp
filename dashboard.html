@@ -3,236 +3,109 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101513">
-  <title>UDP Racer — Jogo e monitor</title>
+  <meta name="theme-color" content="#101923">
+  <title>UDP Racer — Arcade de estrada</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg:#101513; --surface:#171e1a; --surface-2:#1e2721; --line:#354139;
-      --text:#f2f1e9; --muted:#a9b2a7; --lime:#d7f46a; --orange:#ff9c63; --mono:Consolas,"SFMono-Regular",monospace;
-    }
-    * { box-sizing:border-box }
-    body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font:15px/1.45 "Segoe UI",system-ui,sans-serif; }
-    button { color:inherit; font:inherit }
-    ::selection { background:var(--lime); color:#151a13 }
-    .shell { min-height:100vh; display:flex; flex-direction:column; max-width:1680px; margin:auto; padding:0 30px }
-    .masthead { height:76px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:18px }
-    .brand { display:flex; align-items:center; gap:12px; font-size:15px; font-weight:700; letter-spacing:.025em }
-    .brand-mark { width:30px; height:30px; display:grid; place-items:center; border-radius:9px; background:var(--lime); color:#172016; font:800 13px var(--mono) }
-    .connection { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:13px }
-    .connection-dot { width:8px; height:8px; border-radius:50%; background:#e9ac62 }
-    .connection.online .connection-dot { background:var(--lime); box-shadow:0 0 10px #d7f46a80 }
-    .workspace { flex:1; display:grid; grid-template-columns:minmax(0,1.55fr) minmax(370px,.85fr); gap:22px; padding:24px 0 26px; min-height:0 }
-    .game,.monitor { min-width:0; display:flex; flex-direction:column }
-    .game { gap:14px }
-    .game-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px }
-    h1 { margin:0; font-size:clamp(24px,3vw,36px); line-height:1.05; letter-spacing:-.04em }
-    .game-heading p { margin:6px 0 0; color:var(--muted); font-size:13px }
-    .track-tag { color:var(--lime); font:11px var(--mono); letter-spacing:.11em; text-transform:uppercase; white-space:nowrap }
-    .scene { position:relative; flex:1; min-height:470px; overflow:hidden; border:1px solid #3a493d; border-radius:12px; background:linear-gradient(#b68758 0%,#d39a60 17%,#66745a 18%,#3a5140 42%,#25312a 100%); isolation:isolate }
-    .sky-glow { position:absolute; width:180px; height:180px; top:34px; left:19%; border-radius:50%; background:#f6ce8d; opacity:.8; box-shadow:0 0 75px 24px #edb37066 }
-    .ridge { position:absolute; inset:16% -10% auto; height:37%; background:#677158; clip-path:polygon(0 48%,11% 19%,24% 47%,39% 10%,54% 49%,68% 5%,83% 45%,93% 17%,100% 43%,100% 100%,0 100%); opacity:.68 }
-    .ridge.back { top:22%; height:30%; background:#748062; opacity:.58; transform:scaleX(-1) }
-    .ground { position:absolute; inset:39% -12% -20%; background:linear-gradient(90deg,#455d42 0 32%,#27342c 32% 68%,#455d42 68%); clip-path:polygon(0 0,100% 0,100% 100%,0 100%) }
-    .road { position:absolute; inset:31% -8% -10%; clip-path:polygon(41% 0,59% 0,100% 100%,0 100%); background:linear-gradient(90deg,#d3c2a0 0 1.2%,#343b36 1.2% 98.8%,#d3c2a0 98.8%); overflow:hidden }
-    .road-surface { position:absolute; inset:0; background:linear-gradient(90deg,#424742,#292f2b 50%,#424742); }
-    .lane { position:absolute; top:-40%; bottom:-40%; left:50%; width:7px; transform:translateX(-50%); background:repeating-linear-gradient(to bottom,#efe9d7 0 32px,transparent 32px 72px); opacity:.8; animation:roadflow var(--road-speed,1.6s) linear infinite }
-    .edge-line { position:absolute; top:0; bottom:0; width:4px; background:#d7f46a; opacity:.72 }
-    .edge-line.left { left:20% } .edge-line.right { right:20% }
-    @keyframes roadflow { to { background-position-y:104px } }
-    .scenery { position:absolute; inset:40% 0 0; pointer-events:none }
-    .tree { position:absolute; bottom:9%; width:0;height:0;border-left:24px solid transparent;border-right:24px solid transparent;border-bottom:89px solid #263e30; filter:drop-shadow(5px 9px 0 #18281f) }
-    .tree::after { content:""; position:absolute; top:68px; left:-4px; width:8px; height:24px; background:#574638 }
-    .tree.t1 { left:8%; transform:scale(.72) }.tree.t2 { left:30%; transform:scale(.45) }.tree.t3 { right:12%; transform:scale(.83) }.tree.t4 { right:31%; transform:scale(.48) }
-    .tree { animation:pass 2.6s linear infinite }
-    .tree.t2,.tree.t4 { animation-delay:-1.3s }
-    @keyframes pass { from { translate:0 -52px; opacity:.45 } to { translate:0 90px; opacity:1 } }
-    .speed-readout { position:absolute; top:19px; left:20px; z-index:2; display:flex; align-items:flex-start; gap:8px; text-shadow:0 2px 12px #1119 }
-    .speed-number { font:500 clamp(48px,7vw,76px)/.9 var(--mono); letter-spacing:-.085em; font-variant-numeric:tabular-nums }
-    .speed-unit { padding-top:7px; color:#f1dec1; font-size:12px; letter-spacing:.08em }
-    .speed-gauge { position:absolute; z-index:2; top:28px; right:21px; width:min(36%,230px) }
-    .gauge-label { display:flex; justify-content:space-between; color:#fff0d2; font:11px var(--mono); margin-bottom:7px }
-    .gauge-track { height:4px; background:#ffffff40; border-radius:4px; overflow:hidden }
-    .gauge-fill { height:100%; width:0%; background:var(--lime); box-shadow:0 0 14px #d7f46a; transition:width .15s linear }
-    .car { position:absolute; z-index:3; left:50%; bottom:8%; width:102px; height:168px; transform:translateX(calc(-50% + var(--steer,0px))) scale(var(--car-scale,1)); transform-origin:bottom center; transition:filter .2s; filter:drop-shadow(0 18px 14px #1119) }
-    .car-body { position:absolute; inset:5px 8px 0; background:linear-gradient(90deg,#a9bc47,#e2f36d 25%,#d7ed5b 72%,#82973c); clip-path:polygon(35% 0,65% 0,80% 12%,92% 31%,100% 86%,84% 100%,16% 100%,0 86%,8% 31%,20% 12%); border-radius:28px }
-    .car-glass { position:absolute; top:35px; left:21px; width:60px; height:39px; background:linear-gradient(140deg,#273b3e,#172326); clip-path:polygon(19% 0,81% 0,100% 100%,0 100%); border:1px solid #e4f4a2 }
-    .car-hood { position:absolute; top:91px; left:24px; width:54px; height:48px; border-top:2px solid #effa9d77; border-radius:40% 40% 15% 15% }
-    .car-lamp { position:absolute; top:10px; width:18px; height:7px; border-radius:7px; background:#fff7ce; box-shadow:0 0 17px 5px #fff2b966 }
-    .car-lamp.l { left:13px }.car-lamp.r { right:13px }
-    .wheel { position:absolute; width:12px;height:35px;background:#161a19;border:1px solid #7d8580;border-radius:4px }
-    .wheel.fl { top:34px;left:2px }.wheel.fr { top:34px;right:2px }.wheel.rl { bottom:24px;left:2px }.wheel.rr { bottom:24px;right:2px }
-    .speed-lines { position:absolute; z-index:1; inset:43% 0 0; opacity:var(--speed-lines-opacity,0); transition:opacity .25s; background:repeating-linear-gradient(100deg,transparent 0 12%,#ffffff2c 12.2% 12.5%,transparent 12.7% 25%); mask-image:linear-gradient(transparent,#000 30%,#000) }
-    .scene.braking .car { filter:drop-shadow(0 18px 14px #1119) drop-shadow(0 0 16px #ff825b99) }
-    .scene.braking .car-lamp { background:#ff715f; box-shadow:0 0 16px 6px #ff523f77 }
-    .controls { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:13px 15px; border:1px solid var(--line); border-radius:10px; background:var(--surface) }
-    .control-copy { min-width:0 }
-    .control-title { font-size:13px; font-weight:650 }
-    .control-hint { margin-top:3px; color:var(--muted); font-size:12px }
-    .keys { display:flex; gap:7px; flex-shrink:0 }
-    .key { display:grid; place-items:center; min-width:34px; height:34px; border:1px solid #566153; border-bottom-width:3px; border-radius:6px; background:#252e27; color:var(--lime); font:700 15px var(--mono) }
-    .key.active { transform:translateY(2px); border-bottom-width:1px; background:#3c4b35 }
-    .monitor { background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden }
-    .monitor-head { display:flex; align-items:center; justify-content:space-between; padding:19px 20px 15px; border-bottom:1px solid var(--line) }
-    .monitor-title { margin:0; font-size:17px; letter-spacing:-.02em }
-    .live { display:flex; align-items:center; gap:7px; color:var(--lime); font:10px var(--mono); letter-spacing:.1em; text-transform:uppercase }
-    .live::before { content:""; width:6px;height:6px;border-radius:50%;background:currentColor }
-    .monitor-summary { display:grid; grid-template-columns:1fr 1fr; padding:13px 20px; border-bottom:1px solid var(--line) }
-    .summary-cell + .summary-cell { padding-left:19px; border-left:1px solid var(--line) }
-    .summary-label { color:var(--muted); font-size:11px }
-    .summary-value { margin-top:3px; font:19px var(--mono); font-variant-numeric:tabular-nums }
-    .summary-unit { padding-left:4px; color:var(--muted); font:11px "Segoe UI",system-ui,sans-serif }
-    .feed-head { display:flex; justify-content:space-between; padding:13px 20px 9px; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.09em }
-    .feed { overflow:auto; flex:1; min-height:260px; max-height:calc(100vh - 330px); scrollbar-color:#53604f #171e1a; scrollbar-width:thin }
-    .packet { display:grid; grid-template-columns:55px minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px 20px; border-top:1px solid #303a33; animation:arrive .22s ease-out }
-    @keyframes arrive { from { opacity:0; transform:translateY(-5px) } to { opacity:1; transform:translateY(0) } }
-    .packet-time { padding-top:2px; color:var(--muted); font:10px var(--mono); font-variant-numeric:tabular-nums }
-    .packet-payload { min-width:0; color:var(--lime); font:11px/1.5 var(--mono); overflow-wrap:anywhere }
-    .packet-route { margin-top:4px; color:var(--muted); font:10px var(--mono); overflow-wrap:anywhere }
-    .packet-size { padding-top:2px; color:var(--muted); font:10px var(--mono); white-space:nowrap }
-    .empty { display:grid; place-items:center; min-height:215px; padding:24px; color:var(--muted); text-align:center; font-size:13px }
-    .monitor-foot { padding:11px 20px 13px; border-top:1px solid var(--line); color:var(--muted); font-size:11px }
-    .monitor-foot strong { color:#d7dfd2; font-weight:600 }
-    @media(max-width:1050px) { .workspace { grid-template-columns:minmax(0,1.2fr) minmax(340px,.9fr); gap:14px } .shell { padding:0 18px } }
-    @media(max-width:780px) { .workspace { grid-template-columns:1fr } .scene { min-height:440px; flex:none } .monitor { min-height:520px } .feed { max-height:520px } }
-    @media(max-width:440px) { .shell { padding:0 12px } .masthead { height:64px } .workspace { padding-top:17px } .scene { min-height:390px } .controls { align-items:flex-start } .control-hint { max-width:195px } .key { min-width:30px;height:32px } .monitor-head,.monitor-summary,.feed-head,.packet,.monitor-foot { padding-left:14px;padding-right:14px } }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important } }
+    :root{color-scheme:dark;--bg:#101923;--panel:#17242c;--panel2:#1d2e35;--line:#30434a;--ink:#f5efdc;--muted:#a5b3ad;--mint:#91e5bd;--coral:#ff835d;--gold:#ffd187;--mono:"Cascadia Code",Consolas,monospace}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -35%,#30434a 0,transparent 58%),var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}button{font:inherit;color:inherit}::selection{background:var(--gold);color:#13202a}
+    .shell{max-width:1600px;min-height:100vh;margin:auto;padding:0 32px;display:flex;flex-direction:column}.masthead{height:72px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff18}.brand{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:800;letter-spacing:.16em}.brand-mark{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:var(--coral);color:#1a2226;font:900 13px var(--mono);box-shadow:0 4px 18px #ff835d35}.connection{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}.connection-dot{width:8px;height:8px;border-radius:50%;background:var(--gold)}.connection.online .connection-dot{background:var(--mint);box-shadow:0 0 12px #91e5bd99}
+    .workspace{flex:1;min-height:0;padding:22px 0 28px;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"game monitor";align-items:stretch;gap:20px}.workspace.monitor-bottom{grid-template-columns:minmax(0,1fr);grid-template-areas:"game" "monitor"}.game{grid-area:game;min-width:0;display:flex;flex-direction:column;gap:12px}.game-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.eyebrow{color:var(--mint);font:10px var(--mono);letter-spacing:.17em;text-transform:uppercase}.game-heading h1{margin:3px 0 0;font-size:clamp(23px,2.5vw,32px);line-height:1.05;letter-spacing:-.045em}.game-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}.track-tag{padding:8px 10px;border:1px solid #ffffff20;border-radius:999px;color:#ffe2ad;font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+    .cabinet{position:relative;flex:1;min-height:430px;overflow:hidden;border:1px solid #d6c48a44;border-radius:15px;background:#18272c;box-shadow:0 22px 70px #0005,inset 0 0 0 4px #0d171b,inset 0 0 40px #091317}.cabinet::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#08151b55,transparent 22%,transparent 76%,#08151b55);box-shadow:inset 0 0 45px #08131866}.game-canvas{display:block;width:100%;height:100%;min-height:430px;image-rendering:auto}.race-hud{position:absolute;z-index:1;inset:17px 19px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 12px #081318}.hud-speed{display:flex;align-items:flex-start;gap:7px}.speed-number{font:500 clamp(44px,6vw,70px)/.9 var(--mono);letter-spacing:-.1em;font-variant-numeric:tabular-nums}.speed-unit{padding-top:6px;color:#fff0d1;font:10px var(--mono);letter-spacing:.1em}.hud-right{display:flex;gap:22px;text-align:right}.hud-label{display:block;color:#e8dfc6;font:9px var(--mono);letter-spacing:.13em;text-transform:uppercase}.hud-value{display:block;margin-top:4px;font:16px var(--mono);font-variant-numeric:tabular-nums}.race-banner{position:absolute;z-index:2;left:50%;top:47%;transform:translate(-50%,-50%);padding:9px 15px;border:1px solid #fff1;border-radius:999px;background:#111c20d9;color:#fff0d1;font:10px var(--mono);letter-spacing:.14em;text-transform:uppercase;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}.cabinet.banner-on .race-banner,.cabinet.crashed .race-banner{opacity:1}.cabinet.crashed{animation:hit .22s ease-out 2}@keyframes hit{50%{filter:brightness(1.5)}}
+    .under-hud{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(105deg,#1c2b31,#152127)}.race-stats{display:flex;gap:23px}.stat-label{display:block;color:var(--muted);font:9px var(--mono);letter-spacing:.12em;text-transform:uppercase}.stat-value{display:block;margin-top:3px;font:13px var(--mono);font-variant-numeric:tabular-nums}.controls{display:flex;align-items:center;justify-content:space-between;gap:16px;color:var(--muted);font-size:11px}.control-copy strong{color:var(--ink);font-weight:650}.key-list{display:flex;gap:5px}.key{width:27px;height:26px;display:grid;place-items:center;border:1px solid #63736e;border-bottom-width:3px;border-radius:5px;background:#26373b;color:var(--mint);font:700 12px var(--mono)}.key.active{transform:translateY(2px);border-bottom-width:1px}
+    .monitor{grid-area:monitor;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:linear-gradient(155deg,#1c2b31,#142027 80%);box-shadow:0 14px 40px #0002}.monitor-head{display:flex;justify-content:space-between;align-items:center;padding:15px 16px 12px;border-bottom:1px solid #ffffff14}.monitor-title{margin:0;font-size:14px;letter-spacing:-.02em}.live{display:flex;align-items:center;gap:7px;color:var(--mint);font:9px var(--mono);letter-spacing:.13em;text-transform:uppercase}.live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.monitor-summary{display:grid;grid-template-columns:1fr 1fr;padding:11px 16px;border-bottom:1px solid #ffffff14}.summary-cell+.summary-cell{padding-left:15px;border-left:1px solid #ffffff18}.summary-label{color:var(--muted);font-size:10px}.summary-value{margin-top:3px;font:17px var(--mono);font-variant-numeric:tabular-nums}.summary-unit{padding-left:4px;color:var(--muted);font:10px "Segoe UI",sans-serif}.feed-head{display:flex;justify-content:space-between;gap:10px;padding:11px 16px 8px;color:var(--muted);font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase}.feed{overflow:auto;flex:1;min-height:210px;max-height:calc(100vh - 345px);scrollbar-color:#51615b #17242a;scrollbar-width:thin}.packet{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:start;gap:8px;padding:10px 16px;border-top:1px solid #ffffff10;animation:arrive .2s ease-out}@keyframes arrive{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}.packet-time,.packet-size{padding-top:2px;color:var(--muted);font:9px var(--mono);font-variant-numeric:tabular-nums}.packet-payload{min-width:0;color:var(--mint);font:10px/1.5 var(--mono);overflow-wrap:anywhere}.packet-route{margin-top:3px;color:var(--muted);font:9px var(--mono);overflow-wrap:anywhere}.packet-size{white-space:nowrap}.empty{min-height:190px;padding:24px;display:grid;place-items:center;color:var(--muted);text-align:center;font-size:12px}.monitor-foot{padding:9px 16px 11px;border-top:1px solid #ffffff14;color:var(--muted);font-size:10px}.monitor-foot strong{color:var(--ink);font-weight:600}
+    .layout-switch{display:flex;align-items:center;gap:8px}.switch-label{color:var(--muted);font:9px var(--mono);letter-spacing:.11em;text-transform:uppercase}.switch-group{display:flex;padding:3px;border:1px solid #ffffff1c;border-radius:8px;background:#101a1f}.layout-button{min-height:44px;padding:0 9px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:10px;cursor:pointer;transition:background .15s,color .15s,transform .15s}.layout-button:hover{color:var(--ink);transform:translateY(-1px)}.layout-button[aria-pressed="true"]{background:#2d4146;color:var(--mint);box-shadow:inset 0 0 0 1px #91e5bd30}.layout-button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+    .workspace.monitor-bottom .monitor{min-height:290px;max-height:410px}.workspace.monitor-bottom .feed{max-height:280px}.workspace.monitor-bottom .game{min-height:650px}
+    @media(max-width:1080px){.shell{padding:0 20px}.workspace{grid-template-columns:minmax(0,1fr) 320px;gap:14px}.cabinet,.game-canvas{min-height:390px}.workspace.monitor-bottom .game{min-height:590px}}
+    @media(max-width:820px){.workspace,.workspace.monitor-bottom{grid-template-columns:minmax(0,1fr);grid-template-areas:"game" "monitor"}.workspace{padding-top:17px}.game{min-height:0}.cabinet,.game-canvas{min-height:440px}.monitor{min-height:470px}.feed{max-height:420px}.workspace.monitor-bottom .game{min-height:0}.workspace.monitor-bottom .monitor{min-height:360px;max-height:unset}.workspace.monitor-bottom .feed{max-height:300px}}
+    @media(max-width:520px){.shell{padding:0 12px}.masthead{height:62px}.brand{font-size:11px}.connection{font-size:10px}.workspace{padding-top:14px}.game-heading{align-items:flex-start}.game-heading h1{font-size:24px}.game-heading p{max-width:220px;font-size:11px}.track-tag{padding:6px 8px;font-size:8px}.cabinet,.game-canvas{min-height:400px}.race-hud{inset:14px 13px auto}.hud-right{gap:12px}.speed-number{font-size:48px}.under-hud{align-items:flex-start}.race-stats{gap:12px}.controls{align-items:flex-start}.controls>span:first-child{max-width:180px}.key{width:24px;height:24px}.layout-switch{align-items:flex-start;flex-direction:column;gap:5px}.layout-button{min-height:44px;padding:0 7px;font-size:9px}.monitor-head,.monitor-summary,.feed-head,.packet,.monitor-foot{padding-left:12px;padding-right:12px}}
+    @media(max-width:380px){.under-hud{flex-direction:column}.layout-switch{width:100%;align-items:center;flex-direction:row;justify-content:space-between}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
   </style>
 </head>
 <body>
   <div class="shell">
-    <header class="masthead">
-      <div class="brand"><span class="brand-mark">U</span><span>UDP RACER</span></div>
-      <div class="connection" id="connection"><span class="connection-dot"></span><span id="connectionText">Conectando ao servidor…</span></div>
-    </header>
-    <main class="workspace">
-      <section class="game" aria-label="Jogo de corrida">
-        <div class="game-heading"><div><h1>Estrada aberta</h1><p>Controle a velocidade e acompanhe cada pacote.</p></div><span class="track-tag">Circuito 01 · Serra</span></div>
-        <div class="scene" id="scene" style="--speed:0">
-          <div class="sky-glow"></div><div class="ridge"></div><div class="ridge back"></div><div class="ground"></div>
-          <div class="road"><div class="road-surface"></div><div class="lane"></div><div class="edge-line left"></div><div class="edge-line right"></div></div>
-          <div class="scenery"><i class="tree t1"></i><i class="tree t2"></i><i class="tree t3"></i><i class="tree t4"></i></div>
-          <div class="speed-lines"></div>
-          <div class="speed-readout"><span class="speed-number" id="speed">000</span><span class="speed-unit">KM/H</span></div>
-          <div class="speed-gauge"><div class="gauge-label"><span>VELOCIDADE</span><span>220</span></div><div class="gauge-track"><div class="gauge-fill" id="gauge"></div></div></div>
-          <div class="car" id="car" aria-hidden="true"><span class="wheel fl"></span><span class="wheel fr"></span><span class="wheel rl"></span><span class="wheel rr"></span><span class="car-body"></span><span class="car-glass"></span><span class="car-hood"></span><span class="car-lamp l"></span><span class="car-lamp r"></span></div>
-        </div>
-        <div class="controls">
-          <div class="control-copy"><div class="control-title">Use as setas para dirigir</div><div class="control-hint">↑ acelera &nbsp;·&nbsp; ↓ freia &nbsp;·&nbsp; ← → vira</div></div>
-          <div class="keys" aria-hidden="true"><span class="key" data-key="ArrowLeft">←</span><span class="key" data-key="ArrowUp">↑</span><span class="key" data-key="ArrowDown">↓</span><span class="key" data-key="ArrowRight">→</span></div>
-        </div>
+    <header class="masthead"><div class="brand"><span class="brand-mark">U</span><span>UDP / RACER</span></div><div class="connection" id="connection"><span class="connection-dot"></span><span id="connectionText">Conectando ao servidor…</span></div></header>
+    <main class="workspace" id="workspace">
+      <section class="game" aria-label="Jogo de corrida arcade">
+        <div class="game-heading"><div><span class="eyebrow">Arcade de estrada · edição UDP</span><h1>Rota do Sol</h1><p>Desvie do tráfego e mantenha o ritmo até o horizonte.</p></div><span class="track-tag">01 / Serra dourada</span></div>
+        <div class="cabinet" id="cabinet"><canvas class="game-canvas" id="gameCanvas" aria-label="Pista de corrida. Use as setas para acelerar e desviar."></canvas><div class="race-hud"><div class="hud-speed"><span class="speed-number" id="speed">000</span><span class="speed-unit">KM/H</span></div><div class="hud-right"><div><span class="hud-label">Distância</span><span class="hud-value"><span id="distance">0.00</span> km</span></div><div><span class="hud-label">Recorde</span><span class="hud-value" id="bestDistance">0.00 km</span></div></div></div><div class="race-banner" id="raceBanner" role="status" aria-live="polite">Desvie do tráfego</div></div>
+        <div class="under-hud"><div class="race-stats"><div><span class="stat-label">Colisões</span><span class="stat-value" id="crashes">00</span></div><div><span class="stat-label">Desvios</span><span class="stat-value" id="dodges">00</span></div><div><span class="stat-label">Estado</span><span class="stat-value" id="raceState">Na linha de partida</span></div></div><div class="layout-switch" role="group" aria-label="Posição do monitor de datagramas"><span class="switch-label">Monitor</span><div class="switch-group"><button class="layout-button" type="button" data-layout="side" aria-pressed="true">Ao lado</button><button class="layout-button" type="button" data-layout="bottom" aria-pressed="false">Abaixo</button></div></div></div>
+        <div class="controls"><span><strong>Setas / WASD</strong> aceleram, freiam e desviam</span><div class="key-list" aria-hidden="true"><span class="key" data-key="ArrowLeft">←</span><span class="key" data-key="ArrowUp">↑</span><span class="key" data-key="ArrowDown">↓</span><span class="key" data-key="ArrowRight">→</span></div></div>
       </section>
-      <aside class="monitor" aria-label="Monitor de datagramas UDP">
-        <div class="monitor-head"><h2 class="monitor-title">Monitor de datagramas</h2><span class="live">Ao vivo</span></div>
-        <div class="monitor-summary">
-          <div class="summary-cell"><div class="summary-label">Recebidos</div><div class="summary-value" id="count">000<span class="summary-unit">pacotes</span></div></div>
-          <div class="summary-cell"><div class="summary-label">Destino</div><div class="summary-value">5005<span class="summary-unit">UDP</span></div></div>
-        </div>
-        <div class="feed-head"><span>Pacote recebido</span><span>Mais recente primeiro</span></div>
-        <div class="feed" id="feed"><div class="empty">Acelere com ↑ para enviar o primeiro datagrama.</div></div>
-        <div class="monitor-foot"><strong>Tráfego UDP</strong> recebido pelo servidor deste jogo.</div>
-      </aside>
+      <aside class="monitor" aria-label="Monitor de datagramas UDP"><div class="monitor-head"><h2 class="monitor-title">Monitor de datagramas</h2><span class="live">Ao vivo</span></div><div class="monitor-summary"><div class="summary-cell"><div class="summary-label">Recebidos</div><div class="summary-value" id="count">000<span class="summary-unit">pacotes</span></div></div><div class="summary-cell"><div class="summary-label">Destino</div><div class="summary-value">5005<span class="summary-unit">UDP</span></div></div></div><div class="feed-head"><span>Pacote recebido</span><span>Mais recente primeiro</span></div><div class="feed" id="feed"><div class="empty">Acelere com ↑ para enviar o primeiro datagrama.</div></div><div class="monitor-foot"><strong>Tráfego UDP</strong> recebido pelo servidor desta corrida.</div></aside>
     </main>
   </div>
   <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const cabinet = document.getElementById('cabinet');
+    const workspace = document.getElementById('workspace');
     const speedDisplay = document.getElementById('speed');
-    const gauge = document.getElementById('gauge');
-    const scene = document.getElementById('scene');
-    const car = document.getElementById('car');
+    const distanceDisplay = document.getElementById('distance');
+    const bestDisplay = document.getElementById('bestDistance');
+    const crashDisplay = document.getElementById('crashes');
+    const dodgeDisplay = document.getElementById('dodges');
+    const raceState = document.getElementById('raceState');
     const feed = document.getElementById('feed');
     const countDisplay = document.getElementById('count');
     const connection = document.getElementById('connection');
     const connectionText = document.getElementById('connectionText');
     const held = new Set();
     const stream = new EventSource('/events');
-    const timeFormat = new Intl.DateTimeFormat('pt-BR', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
-    let speed = 0;
-    let lastFrame = performance.now();
-    let lastSentSpeed = -1;
-    let steer = 0;
+    const timeFormat = new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let width=0,height=0,dpr=1,speed=0,steer=0,distance=0,crashes=0,dodges=0,world=0,lastFrame=performance.now(),lastSentSpeed=-1,obstacleClock=0,nextObstacle=1.2,invulnerable=0,bannerTimer=0;
+    let bestDistance=Number(localStorage.getItem('udp-racer-best')||0);
+    const obstacles=[];
+    bestDisplay.textContent=`${bestDistance.toFixed(2)} km`;
 
-    function controlKey(key, down) {
-      if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) return;
-      if (down) held.add(key); else held.delete(key);
-      document.querySelector(`[data-key="${key}"]`)?.classList.toggle('active', down);
+    function resizeCanvas(){
+      const rect=canvas.getBoundingClientRect(); dpr=Math.min(window.devicePixelRatio||1,2); width=Math.max(1,rect.width); height=Math.max(1,rect.height);
+      canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
     }
-
-    window.addEventListener('keydown', (event) => {
-      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) event.preventDefault();
-      controlKey(event.key, true);
-    });
-    window.addEventListener('keyup', (event) => controlKey(event.key, false));
-    window.addEventListener('blur', () => { held.clear(); document.querySelectorAll('.key').forEach(key => key.classList.remove('active')); });
-
-    async function sendSpeed(value, command) {
-      try {
-        const response = await fetch('/drive', {
-          method:'POST', headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({ speed:value, command }),
-        });
-        if (!response.ok) throw new Error('Falha ao enviar');
-      } catch {
-        connection.classList.remove('online');
-        connectionText.textContent = 'Falha ao enviar ao servidor';
-      }
+    new ResizeObserver(resizeCanvas).observe(canvas);resizeCanvas();
+    function roundedRect(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill()}
+    function roadPoint(z){const horizon=height*.39;const depth=Math.max(0,Math.min(1,z));const bend=Math.sin(world*.00011+depth*2.3)*width*.085*depth;return{x:width*.5+bend,y:horizon+depth*depth*(height-horizon),half:width*(.025+depth*.46)}}
+    function polygon(points,fill){ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+    function drawMountain(base,amp,step,color,phase){ctx.beginPath();ctx.moveTo(0,base);for(let x=0;x<=width+step;x+=step){const y=base-Math.abs(Math.sin(x*.012+phase))*amp-Math.abs(Math.cos(x*.004+phase*.7))*amp*.36;ctx.lineTo(x,y)}ctx.lineTo(width,base+height*.2);ctx.lineTo(0,base+height*.2);ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+    function drawBackground(){
+      const sky=ctx.createLinearGradient(0,0,0,height*.6);sky.addColorStop(0,'#4b6870');sky.addColorStop(.48,'#e58c66');sky.addColorStop(1,'#ffd18e');ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
+      const sunX=width*.72,sunY=height*.28,sunR=Math.min(width,height)*.105;ctx.fillStyle='#ffd99a';ctx.beginPath();ctx.arc(sunX,sunY,sunR,0,Math.PI*2);ctx.fill();
+      ctx.save();ctx.beginPath();ctx.rect(0,sunY+sunR*.2,width,sunR*.75);ctx.clip();ctx.fillStyle='#e98c6d';for(let i=0;i<5;i++)ctx.fillRect(sunX-sunR,sunY+sunR*.28+i*sunR*.17,sunR*2,sunR*.045);ctx.restore();
+      drawMountain(height*.48,height*.21,Math.max(10,width*.02),'#556268',.2);drawMountain(height*.53,height*.17,Math.max(12,width*.027),'#374a4e',2.1);
+      const ground=ctx.createLinearGradient(0,height*.48,0,height);ground.addColorStop(0,'#66836c');ground.addColorStop(1,'#293c3e');ctx.fillStyle=ground;ctx.fillRect(0,height*.48,width,height*.52);
     }
-
-    function animate(now) {
-      const dt = Math.min((now - lastFrame) / 1000, .05);
-      lastFrame = now;
-      const accelerating = held.has('ArrowUp');
-      const braking = held.has('ArrowDown');
-      if (accelerating && !braking) speed = Math.min(220, speed + 36 * dt);
-      else if (braking) speed = Math.max(0, speed - 78 * dt);
-      else speed = Math.max(0, speed - 7 * dt);
-
-      if (held.has('ArrowLeft')) steer = Math.max(-105, steer - 145 * dt);
-      else if (held.has('ArrowRight')) steer = Math.min(105, steer + 145 * dt);
-      else steer *= Math.max(0, 1 - 3.4 * dt);
-
-      const shownSpeed = Math.round(speed);
-      speedDisplay.textContent = String(shownSpeed).padStart(3, '0');
-      gauge.style.width = `${(speed / 220) * 100}%`;
-      scene.style.setProperty('--speed', speed.toFixed(1));
-      scene.style.setProperty('--speed-lines-opacity', Math.min(.65, speed / 280).toFixed(2));
-      scene.style.setProperty('--road-speed', `${Math.max(.25, 1.65 - speed / 165)}s`);
-      scene.classList.toggle('moving', speed > 3);
-      scene.classList.toggle('braking', braking && speed > 0);
-      car.style.setProperty('--steer', `${steer}px`);
-
-      if (shownSpeed !== lastSentSpeed && (accelerating || braking || speed > 0)) {
-        lastSentSpeed = shownSpeed;
-        sendSpeed(shownSpeed, braking ? 'freio' : accelerating ? 'acelerador' : 'desacelerando');
-      }
-      requestAnimationFrame(animate);
+    function drawRoad(){
+      const segments=40,edgeL=[],edgeR=[];for(let i=0;i<=segments;i++){const z=i/segments,p=roadPoint(z);edgeL.push([p.x-p.half,p.y]);edgeR.push([p.x+p.half,p.y])}
+      polygon([...edgeL,...edgeR.reverse()],'#e7c47d');const roadL=edgeL.map(([x,y],i)=>{const z=i/segments;const p=roadPoint(z);return[x+p.half*.035,y]});const roadR=edgeL.map(([x,y],i)=>{const z=i/segments;const p=roadPoint(z);return[x+p.half*1.93,y]});polygon([...roadL,...roadR.reverse()],'#343d40');
+      for(let i=0;i<segments;i++){const z=(i+.5)/segments,p=roadPoint(z),q=roadPoint((i+1)/segments);if(Math.floor(world*.001+z*16)%2===0){ctx.strokeStyle='#f1d69b';ctx.lineWidth=1+z*3;ctx.beginPath();ctx.moveTo(p.x-p.half*.94,p.y);ctx.lineTo(q.x-q.half*.94,q.y);ctx.moveTo(p.x+p.half*.94,p.y);ctx.lineTo(q.x+q.half*.94,q.y);ctx.stroke()}}
+      for(let lane=1;lane<=2;lane++){for(let n=0;n<12;n++){const z=((n/12+world*.00027)%1);if(Math.floor(z*12)%2===0){const p=roadPoint(z),x=p.x-p.half+p.half*2*lane/3;ctx.strokeStyle=`rgba(246,228,186,${.3+z*.48})`;ctx.lineWidth=1+z*2.4;ctx.beginPath();ctx.moveTo(x,p.y);ctx.lineTo(x,p.y+Math.max(2,height*.013*z));ctx.stroke()}}}
+      // Repeating roadside markers sell the forward motion without obscuring the track.
+      for(let side of [-1,1])for(let n=0;n<8;n++){const z=((n/8+world*.0002)%1);const p=roadPoint(z);const x=p.x+side*(p.half+width*(.018+z*.055));const h=2+z*25;ctx.fillStyle=n%2?'#f5d18f':'#f27c5a';polygon([[x-h*.18,p.y],[x+h*.18,p.y],[x+h*.18,p.y-h],[x-h*.18,p.y-h]],ctx.fillStyle)}
     }
-    requestAnimationFrame(animate);
-
-    function addPacket(item, prepend = true) {
-      if (feed.querySelector('.empty')) feed.replaceChildren();
-      const row = document.createElement('article'); row.className = 'packet';
-      const time = document.createElement('time'); time.className = 'packet-time'; time.textContent = timeFormat.format(new Date(item.time));
-      const content = document.createElement('div'); content.className = 'packet-content';
-      const payload = document.createElement('div'); payload.className = 'packet-payload'; payload.textContent = item.payload;
-      const route = document.createElement('div'); route.className = 'packet-route'; route.textContent = `${item.sourceAddress}:${item.sourcePort} → :${item.destinationPort}`;
-      const size = document.createElement('div'); size.className = 'packet-size'; size.textContent = `${item.bytes} B`;
-      content.append(payload, route); row.append(time, content, size);
-      if (prepend) feed.prepend(row); else feed.append(row);
-      while (feed.children.length > 100) feed.lastElementChild.remove();
-    }
-
-    stream.onopen = () => { connection.classList.add('online'); connectionText.textContent = 'Servidor conectado'; };
-    stream.onerror = () => { connection.classList.remove('online'); connectionText.textContent = 'Reconectando…'; };
-    stream.onmessage = ({data}) => {
-      const event = JSON.parse(data);
-      countDisplay.firstChild.textContent = String(event.count).padStart(3, '0');
-      if (event.type === 'snapshot') {
-        feed.replaceChildren();
-        if (event.datagrams.length === 0) {
-          const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'Acelere com ↑ para enviar o primeiro datagrama.'; feed.append(empty);
-        } else for (const item of [...event.datagrams].reverse()) addPacket(item, false);
-      } else if (event.type === 'datagram') addPacket(event.datagram);
-    };
+    function drawTree(x,y,s,variant){ctx.save();ctx.translate(x,y);ctx.scale(s,s);if(variant%2){ctx.fillStyle='#463d34';ctx.fillRect(-3,-25,6,27);ctx.fillStyle='#285751';for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(0,-32-i*10,18-i*3,10,0,0,Math.PI*2);ctx.fill()}}else{ctx.fillStyle='#59483a';ctx.fillRect(-3,-22,6,24);ctx.fillStyle='#315d52';ctx.beginPath();ctx.moveTo(0,-70);ctx.lineTo(-23,-18);ctx.lineTo(22,-18);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(0,-52);ctx.lineTo(-27,-5);ctx.lineTo(26,-5);ctx.closePath();ctx.fill()}ctx.restore()}
+    function drawScenery(){for(const side of [-1,1])for(let n=0;n<9;n++){const z=((n/9+world*.00016)%1);if(z<.035)continue;const p=roadPoint(z),x=p.x+side*(p.half+width*(.06+z*.2));drawTree(x,p.y,Math.max(.16,z*1.25),n+side)}}
+    function drawCone(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#f27d54';ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(-14,8);ctx.lineTo(14,8);ctx.closePath();ctx.fill();ctx.fillStyle='#fff0ce';ctx.fillRect(-9,-3,18,4);ctx.fillStyle='#eacb8d';ctx.fillRect(-18,8,36,5);ctx.restore()}
+    function drawRock(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);polygon([[-17,4],[-12,-8],[-3,-14],[10,-9],[17,4],[12,10],[-13,10]],'#778275');polygon([[-10,-3],[-3,-12],[7,-8],[1,-3]],'#a5a48a');ctx.restore()}
+    function drawObstacles(){for(const o of obstacles){const p=roadPoint(o.z);const x=p.x+o.lane*p.half*.59;const s=.18+o.z*1.32;if(o.type==='cone')drawCone(x,p.y-7*s,s);else drawRock(x,p.y-4*s,s)}}
+    function drawCar(){const p=roadPoint(.84),carX=p.x+steer*width*.34,carY=height*.83,scale=Math.min(1,width/580),w=68*scale,h=112*scale;ctx.save();ctx.translate(carX,carY);ctx.rotate(steer*.12);ctx.fillStyle='#111d20aa';ctx.beginPath();ctx.ellipse(0,8*scale,w*.72,12*scale,0,0,Math.PI*2);ctx.fill();
+      // Tail lights and rear silhouette: a compact, original arcade coupe.
+      roundedRect(-w*.52,-h*.26,w*.15,h*.42,4*scale,'#171d20');roundedRect(w*.37,-h*.26,w*.15,h*.42,4*scale,'#171d20');
+      polygon([[-w*.34,-h*.92],[w*.34,-h*.92],[w*.48,-h*.61],[w*.53,-h*.16],[w*.42,0],[-w*.42,0],[-w*.53,-h*.16],[-w*.48,-h*.61]],'#e86d4e');polygon([[-w*.27,-h*.77],[w*.27,-h*.77],[w*.38,-h*.53],[-w*.38,-h*.53]],'#f3c77f');polygon([[-w*.31,-h*.71],[w*.31,-h*.71],[w*.36,-h*.54],[-w*.36,-h*.54]],'#30515a');roundedRect(-w*.37,-h*.18,w*.74,h*.13,4*scale,'#b74d3d');roundedRect(-w*.34,-h*.1,w*.2,h*.065,3*scale,'#ffd796');roundedRect(w*.14,-h*.1,w*.2,h*.065,3*scale,'#ffd796');ctx.restore()}
+    function render(){if(!width||!height)return;ctx.clearRect(0,0,width,height);drawBackground();drawScenery();drawRoad();drawObstacles();drawCar();if(speed>120){ctx.strokeStyle=`rgba(255,237,198,${Math.min(.2,(speed-120)/650)})`;ctx.lineWidth=1;for(let i=0;i<8;i++){const x=(i*137+world*.6)%width;ctx.beginPath();ctx.moveTo(x,height*.6);ctx.lineTo(x-12,height*.83);ctx.stroke()}}}
+    function spawnObstacle(){obstacles.push({lane:Math.floor(Math.random()*3)-1,z:.015,type:Math.random()<.7?'cone':'rock',checked:false})}
+    function announce(text,hit=false){const banner=document.getElementById('raceBanner');banner.textContent=text;cabinet.classList.toggle('crashed',hit);cabinet.classList.add('banner-on');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>cabinet.classList.remove('banner-on','crashed'),hit?720:450)}
+    function updateKeys(key,down){const aliases={ArrowLeft:'ArrowLeft',a:'ArrowLeft',A:'ArrowLeft',ArrowUp:'ArrowUp',w:'ArrowUp',W:'ArrowUp',ArrowDown:'ArrowDown',s:'ArrowDown',S:'ArrowDown',ArrowRight:'ArrowRight',d:'ArrowRight',D:'ArrowRight'};const command=aliases[key];if(!command)return;if(down)held.add(command);else held.delete(command);document.querySelector(`[data-key="${command}"]`)?.classList.toggle('active',down)}
+    window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();updateKeys(e.key,true)});window.addEventListener('keyup',e=>updateKeys(e.key,false));window.addEventListener('blur',()=>{held.clear();document.querySelectorAll('.key').forEach(k=>k.classList.remove('active'))});
+    document.querySelectorAll('.layout-button').forEach(button=>button.addEventListener('click',()=>{const bottom=button.dataset.layout==='bottom';workspace.classList.toggle('monitor-bottom',bottom);document.querySelectorAll('.layout-button').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));localStorage.setItem('udp-racer-monitor-layout',bottom?'bottom':'side')}));
+    if(localStorage.getItem('udp-racer-monitor-layout')==='bottom'){workspace.classList.add('monitor-bottom');document.querySelector('[data-layout="side"]').setAttribute('aria-pressed','false');document.querySelector('[data-layout="bottom"]').setAttribute('aria-pressed','true')}
+    async function sendSpeed(value,command){try{const response=await fetch('/drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({speed:value,command})});if(!response.ok)throw new Error('Falha ao enviar')}catch{connection.classList.remove('online');connectionText.textContent='Falha ao enviar ao servidor'}}
+    function animate(now){const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;const accelerating=held.has('ArrowUp'),braking=held.has('ArrowDown');if(accelerating&&!braking)speed=Math.min(220,speed+48*dt);else if(braking)speed=Math.max(0,speed-100*dt);else speed=Math.max(0,speed-10*dt);if(held.has('ArrowLeft'))steer=Math.max(-1,steer-2.2*dt);else if(held.has('ArrowRight'))steer=Math.min(1,steer+2.2*dt);else steer*=Math.max(0,1-4.2*dt);
+      if(speed>5){distance+=speed*dt/3600;world+=speed*dt*2.8;obstacleClock+=dt*Math.min(1,speed/105)}speedDisplay.textContent=String(Math.round(speed)).padStart(3,'0');distanceDisplay.textContent=distance.toFixed(2);if(distance>bestDistance+.01){bestDistance=Number(distance.toFixed(2));bestDisplay.textContent=`${bestDistance.toFixed(2)} km`;localStorage.setItem('udp-racer-best',bestDistance.toFixed(2))}raceState.textContent=speed<3?'Na linha de partida':speed<75?'Ritmo de passeio':speed<155?'Em velocidade':'Pé na estrada';
+      if(speed>5&&obstacleClock>nextObstacle){spawnObstacle();obstacleClock=0;nextObstacle=1.05+Math.random()*.9}invulnerable=Math.max(0,invulnerable-dt);for(let i=obstacles.length-1;i>=0;i--){const o=obstacles[i];o.z+=dt*speed/250;if(!o.checked&&o.z>.79){o.checked=true;if(Math.abs(o.lane-steer*1.65)<.62&&invulnerable===0){crashes++;crashDisplay.textContent=String(crashes).padStart(2,'0');speed=Math.max(0,speed-58);invulnerable=1.1;announce('Impacto · desvie do tráfego',true)}else{dodges++;dodgeDisplay.textContent=String(dodges).padStart(2,'0')}}if(o.z>1.12)obstacles.splice(i,1)}render();if(Math.round(speed)!==lastSentSpeed&&(accelerating||braking||speed>0)){lastSentSpeed=Math.round(speed);sendSpeed(lastSentSpeed,braking?'freio':accelerating?'acelerador':'desacelerando')}requestAnimationFrame(animate)}
+    if(reduceMotion){/* Manual input still animates; the scene simply keeps its calmer palette and no extra effects. */}requestAnimationFrame(animate);
+    function addPacket(item,prepend=true){if(feed.querySelector('.empty'))feed.replaceChildren();const row=document.createElement('article');row.className='packet';const time=document.createElement('time');time.className='packet-time';time.textContent=timeFormat.format(new Date(item.time));const content=document.createElement('div');content.className='packet-content';const payload=document.createElement('div');payload.className='packet-payload';payload.textContent=item.payload;const route=document.createElement('div');route.className='packet-route';route.textContent=`${item.sourceAddress}:${item.sourcePort} → :${item.destinationPort}`;const size=document.createElement('div');size.className='packet-size';size.textContent=`${item.bytes} B`;content.append(payload,route);row.append(time,content,size);if(prepend)feed.prepend(row);else feed.append(row);while(feed.children.length>100)feed.lastElementChild.remove()}
+    stream.onopen=()=>{connection.classList.add('online');connectionText.textContent='Servidor conectado'};stream.onerror=()=>{connection.classList.remove('online');connectionText.textContent='Reconectando…'};stream.onmessage=({data})=>{const event=JSON.parse(data);countDisplay.firstChild.textContent=String(event.count).padStart(3,'0');if(event.type==='snapshot'){feed.replaceChildren();if(event.datagrams.length===0){const empty=document.createElement('div');empty.className='empty';empty.textContent='Acelere com ↑ para enviar o primeiro datagrama.';feed.append(empty)}else for(const item of [...event.datagrams].reverse())addPacket(item,false)}else if(event.type==='datagram')addPacket(event.datagram)};
   </script>
 </body>
 </html>
