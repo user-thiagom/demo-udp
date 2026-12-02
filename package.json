@@ -1,0 +1,16 @@
+{
+  "name": "udp",
+  "version": "1.0.0",
+  "description": "Demonstração de comunicação UDP com painel em tempo real",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "client": "node client.js",
+    "demo": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "private": true,
+  "type": "commonjs"
+}
