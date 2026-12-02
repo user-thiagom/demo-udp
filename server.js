@@ -157,9 +157,11 @@ server.on('message', (message, remoteInfo) => {
     time: new Date().toISOString(),
     sourceAddress: remoteInfo.address,
     sourcePort: remoteInfo.port,
+    destinationAddress: server.address().address,
     destinationPort: udpPort,
     payload: message.toString('utf8'),
     bytes: message.length,
+    udpLength: message.length + 8,
     sequence: parsedPayload?.sequencia ?? null,
   };
   count += 1;
