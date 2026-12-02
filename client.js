@@ -2,14 +2,9 @@ const dgram = require('node:dgram');
 
 // Criando um socket UDP
 const client = dgram.createSocket('udp4');
+const udpPort = Number(process.env.UDP_PORT || 5006);
 
-const updates = [
-  'Velocidade: 100 km/h',
-  'Velocidade: 105 km/h',
-  'Velocidade: 110 km/h',
-  'Velocidade: 115 km/h',
-  'Velocidade: 120 km/h',
-];
+const updates = [100, 105, 110, 115, 120];
 
 let index = 0;
 
@@ -21,13 +16,21 @@ const timer = setInterval(() => {
     return;
   }
 
-  const message = updates[index++];
+  const speed = updates[index];
+  const message = JSON.stringify({
+    jogo: 'udp-racer',
+    sequencia: index + 1,
+    velocidade: speed,
+    unidade: 'km/h',
+    comando: 'cliente-demo',
+  });
+  index += 1;
 
-  client.send(message, 5005, '127.0.0.1', (error) => {
+  client.send(message, udpPort, '127.0.0.1', (error) => {
     if (error) {
       console.error('Erro ao enviar:', error);
     } else {
-      console.log('Enviado:', message);
+      console.log('Enviado:', JSON.parse(message));
     }
   });
 }, 1000);
